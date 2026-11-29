@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import 'api.dart';
 import 'browse.dart';
 import 'create.dart';
@@ -26,7 +27,12 @@ class App extends ConsumerWidget {
 class Shell extends ConsumerWidget {
   const Shell({super.key});
 
-  static const _pages = [SearchScreen(), SavedScreen(), CreateScreen(), ProfileScreen()];
+  static const _pages = [
+    SearchScreen(),
+    SavedScreen(),
+    CreateScreen(),
+    ProfileScreen(),
+  ];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -38,12 +44,28 @@ class Shell extends ConsumerWidget {
           ? null
           : NavigationBar(
               selectedIndex: index,
-              onDestinationSelected: (i) => ref.read(tabProvider.notifier).state = i,
+              onDestinationSelected: (i) =>
+                  ref.read(tabProvider.notifier).state = i,
               destinations: const [
-                NavigationDestination(icon: Icon(Icons.search), label: 'Search'),
-                NavigationDestination(icon: Icon(Icons.favorite_border), selectedIcon: Icon(Icons.favorite), label: 'Saved'),
-                NavigationDestination(icon: Icon(Icons.add_circle_outline), selectedIcon: Icon(Icons.add_circle), label: 'List'),
-                NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Profile'),
+                NavigationDestination(
+                  icon: Icon(Icons.search),
+                  label: 'Search',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.favorite_border),
+                  selectedIcon: Icon(Icons.favorite),
+                  label: 'Saved',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.add_circle_outline),
+                  selectedIcon: Icon(Icons.add_circle),
+                  label: 'List',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.person_outline),
+                  selectedIcon: Icon(Icons.person),
+                  label: 'Profile',
+                ),
               ],
             ),
     );
@@ -63,6 +85,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   final _password = TextEditingController();
   bool _signup = false;
   bool _busy = false;
+  bool _obscure = true;
   String _type = 'Individual';
 
   @override
@@ -82,7 +105,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       problem = 'Enter your name';
     } else if (name.length > 100) {
       problem = 'Name is too long';
-    } else if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email) || email.length > 150) {
+    } else if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email) ||
+        email.length > 150) {
       problem = 'Enter a valid email address';
     } else if (password.length < 6) {
       problem = 'Password must be at least 6 characters';
@@ -95,11 +119,21 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     try {
       final api = ref.read(apiProvider);
       final user = _signup
-          ? await api.signUp(name: name, email: email, password: password, accountType: _type)
+          ? await api.signUp(
+              name: name,
+              email: email,
+              password: password,
+              accountType: _type,
+            )
           : await api.login(email, password);
       if (!mounted) return;
       if (user == null) {
-        notify(context, _signup ? 'An account with that email already exists' : 'Incorrect email or password');
+        notify(
+          context,
+          _signup
+              ? 'An account with that email already exists'
+              : 'Incorrect email or password',
+        );
       } else {
         ref.read(userProvider.notifier).state = user;
       }
@@ -112,6 +146,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
     return Scaffold(
       body: SafeArea(
         child: ListView(
@@ -119,7 +154,10 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
           children: [
             const Text('Space Sphere', style: titleStyle),
             const SizedBox(height: 4),
-            Text(_signup ? 'Create your account' : 'Log in to continue', style: mutedStyle),
+            Text(
+              _signup ? 'Create your account' : 'Log in to continue',
+              style: mutedStyle,
+            ),
             const SizedBox(height: 32),
             if (_signup) ...[
               TextField(
@@ -137,13 +175,36 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
             const SizedBox(height: 12),
             TextField(
               controller: _password,
-              obscureText: true,
-              decoration: const InputDecoration(labelText: 'Password'),
+              obscureText: _obscure,
+              decoration: InputDecoration(
+                labelText: 'Password',
+                suffixIcon: IconButton(
+                  icon: Icon(
+                    _obscure ? Icons.visibility_off : Icons.visibility,
+                  ),
+                  tooltip: _obscure ? 'Show password' : 'Hide password',
+                  onPressed: () => setState(() => _obscure = !_obscure),
+                ),
+              ),
             ),
             if (_signup) ...[
               const SizedBox(height: 16),
               SegmentedButton<String>(
                 showSelectedIcon: false,
+                style: ButtonStyle(
+                  backgroundColor: WidgetStateProperty.resolveWith((states) {
+                    if (states.contains(WidgetState.selected)) {
+                      return primary.withAlpha(64);
+                    }
+                    return null;
+                  }),
+                  foregroundColor: WidgetStateProperty.resolveWith((states) {
+                    if (states.contains(WidgetState.selected)) {
+                      return primary;
+                    }
+                    return null;
+                  }),
+                ),
                 segments: const [
                   ButtonSegment(value: 'Individual', label: Text('Individual')),
                   ButtonSegment(value: 'Business', label: Text('Business')),
@@ -156,13 +217,22 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
             FilledButton(
               onPressed: _busy ? null : _submit,
               child: _busy
-                  ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  ? const SizedBox(
+                      height: 20,
+                      width: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
                   : Text(_signup ? 'Sign up' : 'Log in'),
             ),
             const SizedBox(height: 8),
             TextButton(
               onPressed: () => setState(() => _signup = !_signup),
-              child: Text(_signup ? 'I already have an account' : 'Create an account'),
+              child: Text(
+                _signup ? 'I already have an account' : 'Create an account',
+              ),
             ),
           ],
         ),

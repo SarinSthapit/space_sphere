@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import 'api.dart';
 import 'data.dart';
 import 'ui.dart';
@@ -36,19 +37,19 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
   bool _saving = false;
 
   List<TextEditingController> get _all => [
-        _title,
-        _price,
-        _description,
-        _city,
-        _state,
-        _sqft,
-        _bedrooms,
-        _bathrooms,
-        _floor,
-        _zoning,
-        _imageUrl,
-        _customAmenity,
-      ];
+    _title,
+    _price,
+    _description,
+    _city,
+    _state,
+    _sqft,
+    _bedrooms,
+    _bathrooms,
+    _floor,
+    _zoning,
+    _imageUrl,
+    _customAmenity,
+  ];
 
   @override
   void dispose() {
@@ -58,7 +59,28 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
     super.dispose();
   }
 
-  String? _required(String? v, String label) => (v == null || v.trim().isEmpty) ? 'Enter $label' : null;
+  static const _selectedAlpha = 64;
+
+  ButtonStyle _segmentStyle(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return ButtonStyle(
+      backgroundColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) {
+          return primary.withAlpha(_selectedAlpha);
+        }
+        return null;
+      }),
+      foregroundColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) {
+          return primary;
+        }
+        return null;
+      }),
+    );
+  }
+
+  String? _required(String? v, String label) =>
+      (v == null || v.trim().isEmpty) ? 'Enter $label' : null;
 
   String? _whole(String? v, String label, {bool required = false}) {
     final text = (v ?? '').trim();
@@ -70,8 +92,13 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
   void _addImage() {
     final url = _imageUrl.text.trim();
     final uri = Uri.tryParse(url);
-    if (uri == null || !(uri.scheme == 'http' || uri.scheme == 'https') || uri.host.isEmpty) {
-      notify(context, 'Enter a valid image link starting with http:// or https://');
+    if (uri == null ||
+        !(uri.scheme == 'http' || uri.scheme == 'https') ||
+        uri.host.isEmpty) {
+      notify(
+        context,
+        'Enter a valid image link starting with http:// or https://',
+      );
     } else if (url.length > 255) {
       notify(context, 'That link is too long (max 255 characters)');
     } else if (_images.contains(url)) {
@@ -124,7 +151,9 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
     );
     setState(() => _saving = true);
     try {
-      await ref.read(apiProvider).createListing(property, Set.of(_amenityIds), List.of(_custom));
+      await ref
+          .read(apiProvider)
+          .createListing(property, Set.of(_amenityIds), List.of(_custom));
       if (!mounted) return;
       refreshAll(ref);
       ref.invalidate(amenitiesProvider);
@@ -154,6 +183,8 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
   Widget build(BuildContext context) {
     final amenities = ref.watch(amenitiesProvider);
     final residential = _type == PropertyType.residential;
+    final segmentStyle = _segmentStyle(context);
+    final primary = Theme.of(context).colorScheme.primary;
 
     return SafeArea(
       child: Form(
@@ -167,14 +198,23 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
             TextFormField(
               controller: _title,
               decoration: const InputDecoration(labelText: 'Title'),
-              validator: (v) => _required(v, 'a title') ?? (v!.trim().length > 200 ? 'Title is too long' : null),
+              validator: (v) =>
+                  _required(v, 'a title') ??
+                  (v!.trim().length > 200 ? 'Title is too long' : null),
             ),
             _gap(),
             SegmentedButton<PropertyType>(
               showSelectedIcon: false,
+              style: segmentStyle,
               segments: const [
-                ButtonSegment(value: PropertyType.residential, label: Text('Residential')),
-                ButtonSegment(value: PropertyType.commercial, label: Text('Commercial')),
+                ButtonSegment(
+                  value: PropertyType.residential,
+                  label: Text('Residential'),
+                ),
+                ButtonSegment(
+                  value: PropertyType.commercial,
+                  label: Text('Commercial'),
+                ),
               ],
               selected: {_type},
               onSelectionChanged: (v) => setState(() => _type = v.first),
@@ -182,9 +222,13 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
             _gap(10),
             SegmentedButton<ListingType>(
               showSelectedIcon: false,
+              style: segmentStyle,
               segments: const [
                 ButtonSegment(value: ListingType.rent, label: Text('For rent')),
-                ButtonSegment(value: ListingType.lease, label: Text('For lease')),
+                ButtonSegment(
+                  value: ListingType.lease,
+                  label: Text('For lease'),
+                ),
               ],
               selected: {_listing},
               onSelectionChanged: (v) => setState(() => _listing = v.first),
@@ -192,8 +236,13 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
             _gap(),
             TextFormField(
               controller: _price,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(labelText: 'Monthly price', prefixText: '\$ '),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: const InputDecoration(
+                labelText: 'Monthly price',
+                prefixText: '\$ ',
+              ),
               validator: (v) {
                 final n = double.tryParse((v ?? '').trim());
                 if (n == null) return 'Enter a valid price';
@@ -230,7 +279,9 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
             TextFormField(
               controller: _sqft,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Square footage (optional)'),
+              decoration: const InputDecoration(
+                labelText: 'Square footage (optional)',
+              ),
               validator: (v) => _whole(v, 'Square footage'),
             ),
             _gap(),
@@ -265,7 +316,9 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
                     child: TextFormField(
                       controller: _floor,
                       keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(labelText: 'Floor (optional)'),
+                      decoration: const InputDecoration(
+                        labelText: 'Floor (optional)',
+                      ),
                       validator: (v) => _whole(v, 'Floor'),
                     ),
                   ),
@@ -273,8 +326,12 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
                   Expanded(
                     child: TextFormField(
                       controller: _zoning,
-                      decoration: const InputDecoration(labelText: 'Zoning (optional)'),
-                      validator: (v) => (v ?? '').trim().length > 50 ? 'Max 50 characters' : null,
+                      decoration: const InputDecoration(
+                        labelText: 'Zoning (optional)',
+                      ),
+                      validator: (v) => (v ?? '').trim().length > 50
+                          ? 'Max 50 characters'
+                          : null,
                     ),
                   ),
                 ],
@@ -286,7 +343,10 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
               decoration: const InputDecoration(labelText: 'Description'),
             ),
             const Heading('Photos'),
-            const Text('Paste image links. The first is the cover.', style: mutedStyle),
+            const Text(
+              'Paste image links. The first is the cover.',
+              style: mutedStyle,
+            ),
             _gap(10),
             Row(
               children: [
@@ -298,7 +358,10 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                IconButton.outlined(onPressed: _addImage, icon: const Icon(Icons.add)),
+                IconButton.outlined(
+                  onPressed: _addImage,
+                  icon: const Icon(Icons.add),
+                ),
               ],
             ),
             if (_images.isNotEmpty) ...[
@@ -313,7 +376,11 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
                     children: [
                       ClipRRect(
                         borderRadius: BorderRadius.circular(10),
-                        child: SizedBox(width: 108, height: 80, child: Photo(_images[i])),
+                        child: SizedBox(
+                          width: 108,
+                          height: 80,
+                          child: Photo(_images[i]),
+                        ),
                       ),
                       Positioned(
                         top: 2,
@@ -335,19 +402,27 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
             const Heading('Amenities'),
             amenities.when(
               loading: () => const LinearProgressIndicator(),
-              error: (e, _) => Failure(error: e, onRetry: () => ref.invalidate(amenitiesProvider)),
+              error: (e, _) => Failure(
+                error: e,
+                onRetry: () => ref.invalidate(amenitiesProvider),
+              ),
               data: (list) => Wrap(
                 spacing: 8,
                 runSpacing: 8,
-                children: list
-                    .map(
-                      (a) => FilterChip(
-                        label: Text(a.name),
-                        selected: _amenityIds.contains(a.id),
-                        onSelected: (v) => setState(() => v ? _amenityIds.add(a.id) : _amenityIds.remove(a.id)),
-                      ),
-                    )
-                    .toList(),
+                children: list.map((a) {
+                  final selected = _amenityIds.contains(a.id);
+                  return FilterChip(
+                    label: Text(a.name),
+                    selected: selected,
+                    selectedColor: primary.withAlpha(_selectedAlpha),
+                    checkmarkColor: primary,
+                    labelStyle: selected ? TextStyle(color: primary) : null,
+                    onSelected: (v) => setState(
+                      () =>
+                          v ? _amenityIds.add(a.id) : _amenityIds.remove(a.id),
+                    ),
+                  );
+                }).toList(),
               ),
             ),
             _gap(12),
@@ -357,11 +432,16 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
                   child: TextField(
                     controller: _customAmenity,
                     onSubmitted: (_) => _addCustom(),
-                    decoration: const InputDecoration(labelText: 'Add your own amenity'),
+                    decoration: const InputDecoration(
+                      labelText: 'Add your own amenity',
+                    ),
                   ),
                 ),
                 const SizedBox(width: 8),
-                IconButton.outlined(onPressed: _addCustom, icon: const Icon(Icons.add)),
+                IconButton.outlined(
+                  onPressed: _addCustom,
+                  icon: const Icon(Icons.add),
+                ),
               ],
             ),
             if (_custom.isNotEmpty) ...[
@@ -370,7 +450,12 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
                 spacing: 8,
                 runSpacing: 8,
                 children: _custom
-                    .map((a) => InputChip(label: Text(a), onDeleted: () => setState(() => _custom.remove(a))))
+                    .map(
+                      (a) => InputChip(
+                        label: Text(a),
+                        onDeleted: () => setState(() => _custom.remove(a)),
+                      ),
+                    )
                     .toList(),
               ),
             ],
@@ -378,7 +463,14 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
             FilledButton(
               onPressed: _saving ? null : _publish,
               child: _saving
-                  ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  ? const SizedBox(
+                      height: 20,
+                      width: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
                   : const Text('Publish listing'),
             ),
           ],
